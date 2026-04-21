@@ -123,7 +123,7 @@ func direct_text_template_JSEscaper(args []value.Value) value.Value {
 
 func direct_text_template_Must(args []value.Value) value.Value {
 	a0 := args[0].Interface().(*text_template.Template)
-	a1 := args[1].Interface().(error)
+	a1 := value.ErrorValue(args[1])
 	return value.FromInterface(text_template.Must(a0, a1))
 }
 
@@ -241,9 +241,11 @@ func direct_method_text_template_Template_New(args []value.Value) value.Value {
 
 func direct_method_text_template_Template_Option(args []value.Value) value.Value {
 	recv := args[0].Interface().(*text_template.Template)
-	varArgs := make([]string, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].String()
+	var varArgs []string
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = sl
+		}
 	}
 	return value.FromInterface(recv.Option(varArgs...))
 }
@@ -258,9 +260,11 @@ func direct_method_text_template_Template_Parse(args []value.Value) value.Value 
 func direct_method_text_template_Template_ParseFS(args []value.Value) value.Value {
 	recv := args[0].Interface().(*text_template.Template)
 	a0 := args[1].Interface().(io_fs.FS)
-	varArgs := make([]string, len(args)-2)
-	for i := 2; i < len(args); i++ {
-		varArgs[i-2] = args[i].String()
+	var varArgs []string
+	if len(args) > 2 {
+		if sl, ok := args[2].Interface().([]string); ok {
+			varArgs = sl
+		}
 	}
 	r0, r1 := recv.ParseFS(a0, varArgs...)
 	return value.MakeValueSlice([]value.Value{value.FromInterface(r0), value.FromInterface(r1)})
@@ -268,9 +272,11 @@ func direct_method_text_template_Template_ParseFS(args []value.Value) value.Valu
 
 func direct_method_text_template_Template_ParseFiles(args []value.Value) value.Value {
 	recv := args[0].Interface().(*text_template.Template)
-	varArgs := make([]string, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].String()
+	var varArgs []string
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = sl
+		}
 	}
 	r0, r1 := recv.ParseFiles(varArgs...)
 	return value.MakeValueSlice([]value.Value{value.FromInterface(r0), value.FromInterface(r1)})
