@@ -315,12 +315,12 @@ func direct_os_Hostname(args []value.Value) value.Value {
 }
 
 func direct_os_IsExist(args []value.Value) value.Value {
-	a0 := args[0].Interface().(error)
+	a0 := value.ErrorValue(args[0])
 	return value.MakeBool(os.IsExist(a0))
 }
 
 func direct_os_IsNotExist(args []value.Value) value.Value {
-	a0 := args[0].Interface().(error)
+	a0 := value.ErrorValue(args[0])
 	return value.MakeBool(os.IsNotExist(a0))
 }
 
@@ -330,12 +330,12 @@ func direct_os_IsPathSeparator(args []value.Value) value.Value {
 }
 
 func direct_os_IsPermission(args []value.Value) value.Value {
-	a0 := args[0].Interface().(error)
+	a0 := value.ErrorValue(args[0])
 	return value.MakeBool(os.IsPermission(a0))
 }
 
 func direct_os_IsTimeout(args []value.Value) value.Value {
-	a0 := args[0].Interface().(error)
+	a0 := value.ErrorValue(args[0])
 	return value.MakeBool(os.IsTimeout(a0))
 }
 
@@ -391,7 +391,7 @@ func direct_os_NewFile(args []value.Value) value.Value {
 
 func direct_os_NewSyscallError(args []value.Value) value.Value {
 	a0 := args[0].String()
-	a1 := args[1].Interface().(error)
+	a1 := value.ErrorValue(args[1])
 	return value.FromInterface(os.NewSyscallError(a0, a1))
 }
 

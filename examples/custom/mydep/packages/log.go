@@ -199,9 +199,16 @@ func direct_log_Writer(args []value.Value) value.Value {
 
 func direct_method_log_Logger_Fatal(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
-	varArgs := make([]interface{}, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Fatal(varArgs...)
 	return value.MakeNil()
@@ -210,9 +217,16 @@ func direct_method_log_Logger_Fatal(args []value.Value) value.Value {
 func direct_method_log_Logger_Fatalf(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
 	a0 := args[1].String()
-	varArgs := make([]interface{}, len(args)-2)
-	for i := 2; i < len(args); i++ {
-		varArgs[i-2] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 2 {
+		if sl, ok := args[2].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[2].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Fatalf(a0, varArgs...)
 	return value.MakeNil()
@@ -220,9 +234,16 @@ func direct_method_log_Logger_Fatalf(args []value.Value) value.Value {
 
 func direct_method_log_Logger_Fatalln(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
-	varArgs := make([]interface{}, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Fatalln(varArgs...)
 	return value.MakeNil()
@@ -242,9 +263,16 @@ func direct_method_log_Logger_Output(args []value.Value) value.Value {
 
 func direct_method_log_Logger_Panic(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
-	varArgs := make([]interface{}, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Panic(varArgs...)
 	return value.MakeNil()
@@ -253,9 +281,16 @@ func direct_method_log_Logger_Panic(args []value.Value) value.Value {
 func direct_method_log_Logger_Panicf(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
 	a0 := args[1].String()
-	varArgs := make([]interface{}, len(args)-2)
-	for i := 2; i < len(args); i++ {
-		varArgs[i-2] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 2 {
+		if sl, ok := args[2].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[2].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Panicf(a0, varArgs...)
 	return value.MakeNil()
@@ -263,9 +298,16 @@ func direct_method_log_Logger_Panicf(args []value.Value) value.Value {
 
 func direct_method_log_Logger_Panicln(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
-	varArgs := make([]interface{}, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Panicln(varArgs...)
 	return value.MakeNil()
@@ -278,9 +320,16 @@ func direct_method_log_Logger_Prefix(args []value.Value) value.Value {
 
 func direct_method_log_Logger_Print(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
-	varArgs := make([]interface{}, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Print(varArgs...)
 	return value.MakeNil()
@@ -289,9 +338,16 @@ func direct_method_log_Logger_Print(args []value.Value) value.Value {
 func direct_method_log_Logger_Printf(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
 	a0 := args[1].String()
-	varArgs := make([]interface{}, len(args)-2)
-	for i := 2; i < len(args); i++ {
-		varArgs[i-2] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 2 {
+		if sl, ok := args[2].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[2].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Printf(a0, varArgs...)
 	return value.MakeNil()
@@ -299,9 +355,16 @@ func direct_method_log_Logger_Printf(args []value.Value) value.Value {
 
 func direct_method_log_Logger_Println(args []value.Value) value.Value {
 	recv := args[0].Interface().(*log.Logger)
-	varArgs := make([]interface{}, len(args)-1)
-	for i := 1; i < len(args); i++ {
-		varArgs[i-1] = args[i].Interface()
+	var varArgs []interface{}
+	if len(args) > 1 {
+		if sl, ok := args[1].Interface().([]interface{}); ok {
+			varArgs = sl
+		} else if sl, ok := args[1].Interface().([]string); ok {
+			varArgs = make([]interface{}, len(sl))
+			for i, s := range sl {
+				varArgs[i] = s
+			}
+		}
 	}
 	recv.Println(varArgs...)
 	return value.MakeNil()
