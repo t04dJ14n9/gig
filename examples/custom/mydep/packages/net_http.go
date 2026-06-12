@@ -713,7 +713,7 @@ func direct_method_net_http_ProtocolError_Error(args []value.Value) value.Value 
 
 func direct_method_net_http_ProtocolError_Is(args []value.Value) value.Value {
 	recv := args[0].Interface().(*net_http.ProtocolError)
-	a0 := args[1].Interface().(error)
+	a0 := value.ErrorValue(args[1])
 	return value.MakeBool(recv.Is(a0))
 }
 
