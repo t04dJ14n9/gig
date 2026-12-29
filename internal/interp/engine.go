@@ -1,10 +1,5 @@
 // engine.go is the default interp.Engine implementation. It builds
 // Programs from frontend Units and exposes the per-call entry point.
-//
-// Phase 6 vertical slice: this engine runs interpreted Go code limited
-// to scalar arithmetic, control flow, function calls, local Alloc/Store,
-// and Phi merges. Composite types, closures, defer/panic/recover,
-// goroutines, and host calls are added in subsequent slices.
 package interp
 
 import (

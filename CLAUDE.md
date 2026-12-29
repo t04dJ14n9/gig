@@ -1,135 +1,105 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code when working in this repository.
 
 ## Project Overview
 
-**Gig** is a high-performance Go interpreter for embedding Go code in Go applications. It uses SSA-based compilation to a stack-based VM, with zero-reflection optimizations for stdlib calls. Single external dependency: `golang.org/x/tools` (for SSA IR).
+**Gig** is a Go interpreter for embedding Go source in Go applications, for rule engines and scripting. Pipeline:
+
+```
+Go source -> go/parser -> go/types (type check) -> go/ssa -> direct SSA interpreter (internal/interp)
+```
+
+The root module depends on `golang.org/x/tools` (SSA), plus `google/uuid`, `spf13/cast` and `tidwall/gjson`, which only the tests and examples import.
 
 ## Commands
 
 ```bash
-# Build
+# Build and test the root module
 go build ./...
+go test -race ./...
 
-# Run all tests
-go test -v -race ./...
+# Run one test
+go test -run TestName ./tests/
 
-# Run a single test
-go test -v -run TestFunctionName ./tests/
+# Gig-only benchmarks. BenchmarkStress_* runs for hours; leave it out.
+go test -bench='^BenchmarkGig_' -benchmem -count=6 -run='^$' -timeout=60m ./tests/
 
-# Run benchmarks
-go test -bench=. -benchmem -count=5 -run='^$' ./tests/
+# Nested modules have their own go.mod files and are not covered by ./...
+(cd cmd/gig && go test -race ./...)        # the CLI pins a published gig release
+(cd benchmarks && go vet ./...)
+(cd examples/custom && go run .)
 
-# Cross-interpreter benchmarks (vs Yaegi, GopherLua)
-go test -bench=. -benchmem -count=5 -run='^$' ./benchmarks/
-
-# Lint
+# Lint. CI pins golangci-lint v2.4.0 for the root module and for cmd/gig.
 golangci-lint run --timeout=5m
+(cd cmd/gig && golangci-lint run --timeout=5m)
 
-# Security scan
-gosec -exclude-generated -exclude-dir=stdlib/packages ./...
-
-# Generate registration code for a package dir
-# IMPORTANT: always use go1.23.1 explicitly — using a newer Go will generate
-# symbols that don't exist in go1.23 (e.g. bytes.FieldsSeq, net/http.CrossOriginProtection)
-go1.23.1 run ./cmd/gig gen <dir>
-
-# Initialize a new dependency package
-go1.23.1 run ./cmd/gig init -package <name>
+# Regenerate dependency wrappers (examples/custom/mydep/packages).
+# Use go1.23.1 so the generated code only uses APIs in the declared minimum Go version.
+(cd cmd/gig && GOTOOLCHAIN=go1.23.1 go run . gen ../../examples/custom/mydep)
 ```
+
+Run the pinned lint with `GOTOOLCHAIN=go1.23.1` when the local Go is newer than the one the linter binary was built with. Otherwise it fails to load export data.
 
 ## Architecture
 
-### Compilation Pipeline
-
-```
-Go Source → go/parser → go/types (type check) → go/ssa (SSA IR) → compiler → bytecode → VM
-```
-
-1. **Parse**: `go/parser` produces AST (`compiler/parser/`)
-2. **Type Check**: Custom `importer/` resolves external packages via a global registry
-3. **SSA Build**: `golang.org/x/tools/go/ssa` produces SSA IR (`compiler/ssa/`)
-4. **Compile** (`compiler/`): SSA instructions → bytecode opcodes with symbol tables
-5. **Optimize** (`compiler/optimize/`): 4-pass pipeline — peephole fusion, slice ops, int specialization, move fusion
-6. **Execute** (`vm/`): Stack-based VM with frame pooling, inline caching, context cancellation
-
-### Key Packages
-
 | Package | Role |
 |---|---|
-| `gig.go` | Public API: `Build()`, `Run()`, `RunWithContext()`, security checks |
-| `model/bytecode/` | Shared kernel: `Program`, `CompiledFunction`, `OpCode` (~100 opcodes + 17 superinstructions) |
-| `model/value/` | 32-byte tagged-union `Value` struct — zero allocation for primitives |
-| `model/external/` | `ExternalFuncInfo`, `MethodInfo` — metadata for registered external functions |
-| `compiler/` | SSA → bytecode translation (`compile_func.go`, `compile_instr.go`, `compile_value.go`, `compile_ext.go`) |
-| `compiler/optimize/` | 4-pass optimization pipeline |
-| `compiler/peephole/` | Pattern-based superinstruction fusion (17 patterns) |
-| `vm/` | Stack-based VM: fetch-decode-execute loop, frame pooling, goroutine spawning |
-| `importer/` | `types.Importer` implementation, `reflect.Type` ↔ `types.Type` conversion, global package registry |
-| `runner/` | VM execution orchestration: init() handling, VMPool (lock-free sync.Pool), global state snapshots |
-| `cmd/gig/` | CLI: `init`, `gen`, `dump` subcommands |
-| `cmd/gig/gentool/` | Code generation engine: DirectCall wrappers, registration code |
-| `stdlib/packages/` | 71 pre-generated stdlib wrappers with DirectCall dispatch |
+| `gig.go` | Public API: `Build`, `Run`, `RunWithContext`, `WithRegistry`, `WithAllowPanic` |
+| `internal/frontend/` | Parsing, type checking, auto-import, banned-import checks |
+| `internal/interp/` | SSA interpreter: frames, instruction dispatch (`ops.go`), goroutines, defer/panic/recover, host calls, closures |
+| `importer/` | Registry of host packages (`ExternalPackage`). Bridges registered host types into `go/types` (`typeconv.go`) |
+| `host/` | `host.Environment`: lookup of registered packages, types and functions for the frontend and the interpreter |
+| `value/` | `value.Value`, a 32-byte tagged union, and the converter between `Value`, reflect and `any` |
+| `model/external/` | `ExternalObject` metadata for registered package members |
+| `cmd/gig/` | Separate module. CLI with `init`, `gen` and `dump`. `gentool/` generates DirectCall wrappers |
+| `stdlib/packages/` | Generated wrappers for the standard library. Do not edit by hand |
+| `examples/custom/mydep/packages/` | Generated wrappers for the example. Regenerate with `gig gen` |
 
 ### Public API
 
 ```go
-// Build compiles Go source code into a Program
-prog, err := gig.Build(source, opts...)
-
-// Run executes a named function
-result, err := prog.Run("main")
-
-// RunWithContext supports context cancellation/timeout
+prog, err := gig.Build(source, opts...)  // compile Go source
+result, err := prog.Run("main")          // 10s default timeout
 result, err := prog.RunWithContext(ctx, "main", args...)
 
-// Build options
-gig.WithRegistry(r)          // Custom package registry
-gig.WithAllowPanic()         // Allow panic() in interpreted code
+gig.WithRegistry(r)    // custom package registry
+gig.WithAllowPanic()   // allow panic() in interpreted code
 ```
 
 ### Value System
 
-`value.Value` is a 32-byte tagged union (`kind` + `num` + `obj`). Primitives (bool, int, float, uint, nil) are stored inline with zero heap allocation. Composite types (slice, map, string, struct, interface) go through `obj`. Key files: `model/value/value.go` (core), `arithmetic.go` (unboxed math), `container.go` (slice/map ops), `convert.go` (type conversion).
+`value.Value` is a tagged union of `kind`, `size`, `num` and `obj` (`value/value.go`). Scalars are stored in `num`. Composite values go through `obj`.
 
-### External Package Integration
+### External Packages
 
-External Go packages must be registered before use:
-1. **`register.RegisterPackage()`** — runtime registration with reflect-based dispatch
-2. **DirectCall wrappers** (generated by `cmd/gig/gentool/`) — zero-reflection, ~5x faster; generated files go in `stdlib/packages/` or custom package directories
+1. `importer.RegisterPackage(path, name)` returns an `*ExternalPackage`. Add members with `AddFunction`, `AddType`, `AddVariable` and `AddConstant` (`importer/external.go`).
+2. `cmd/gig gen <dir>` generates DirectCall wrappers that call without reflection. Generated files go under `packages/` in the target directory.
 
-The `importer/` package maintains a global registry that bridges `go/types` type checking and VM dispatch. Registration flow: `RegisterPackage()` → importer stores reflect metadata → type checker resolves imports → compiler emits `OpCallExternal` → VM uses inline cache for dispatch.
+Type identity: a host type is declared in the package scope under the name it was registered with. That name can differ from the reflect name when a host package exports an alias (for example `encoding/json.RawMessage` on newer Go toolchains).
 
-### Security Model
+## Security and Limits
 
-At compile time, Gig bans imports of `unsafe`, `reflect`, and `panic` (unless `WithAllowPanic()` is set). The VM supports context-based cancellation (checked every 1024 instructions). Frame depth is capped at 1024.
+- The frontend rejects imports of `unsafe` and `reflect` (`DefaultBannedImports`, `internal/frontend/builder.go`). `panic()` is rejected unless `WithAllowPanic()` is set.
+- The interpreter polls the context every 1024 instructions (`cancelCheckInterval`, `internal/interp/frame.go`) and observes it in blocking channel operations. Host functions must handle their own cancellation through an explicit `context.Context` argument.
+- Call depth is capped at 1024 (`defaultMaxDepth`, `internal/interp/engine.go`).
 
-### Performance Notes
+### Known Limitations
 
-- Frame pooling eliminates allocations in recursion (Fib25: 2.1M → 7 allocations)
-- Prebaked constants in `Program` avoid per-instruction `FromInterface` calls
-- Integer shadow array (`[]int64`) enables unboxed int arithmetic in hot loops
-- Inline caching for external function call dispatch
-- lock-free VMPool via `sync.Pool` (50% throughput improvement in high concurrency)
-- 17 peephole superinstructions fuse common opcode sequences (e.g. `LOCALLOCALADD`, `LOCALCONSTMUL`)
+These are current behaviour, not design intent. Remove an entry once it is fixed and tested.
+
+- Recursion that re-enters the interpreter through a host callback or an interface method does not count toward the depth cap. Unbounded recursion like this crashes the process with a fatal Go stack overflow that `recover` cannot catch.
+- A panic in an interpreted goroutine that nothing recovers is discarded, and `Run` returns `nil`.
+- Package-level globals are shared by every `Call` on a `Program` and are not synchronized. Running one `Program` concurrently is a data race on globals. Compile one `Program` per concurrent user.
 
 ## Testing
 
-Tests live in `tests/` with test data in `tests/testdata/` (44 test case directories). Key test files:
-- `tests/correctness_test.go` — comprehensive feature correctness tests (161KB)
-- `tests/strange_syntax_test.go` — edge cases and obscure Go features
-- `tests/benchmark_test.go` — performance benchmarks
-- `tests/stress_leak_test.go` — memory leak and concurrency stress tests
-- `tests/fuzz_test.go` — fuzzing tests
-- `tests/known_issue_test.go` — known issues and regressions
-- `gig_test.go` — public API tests
-
-Cross-interpreter benchmarks (vs Yaegi, GopherLua) live in `benchmarks/`.
+- `tests/` holds the correctness, strange-syntax, concurrency, stress, fuzz and known-issue suites. Interpreted sources live in `tests/testdata/`.
+- `gig_test.go` and `cancellation_test.go` test the public API. Package unit tests are alongside their packages.
+- `benchmarks/` holds cross-interpreter benchmarks against Yaegi and GopherLua. It is a separate module.
 
 ## Documentation
 
-Detailed internals documentation lives in `docs/` (41 files). Key references:
-- `docs/gig-internals.md` — comprehensive architecture guide (47KB)
-- `docs/cli-guide.md` — code generation workflow
-- `docs/context-cancellation.md` — context/timeout support
+- `docs/PLAN.md` is the rationale for the direct SSA interpreter.
+- `docs/superpowers/specs/` and `docs/superpowers/plans/` hold dated design specs and plans. Their status lines can be out of date.
+- Other files in `docs/` predate the current interpreter. Check the date and the code before relying on them.

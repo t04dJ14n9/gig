@@ -2,10 +2,6 @@
 // produced by frontend, mapping each ssa.Value to a *Cell and dispatching
 // on instruction type. There is no bytecode, no opcode table, and no VM
 // pool; see docs/PLAN.md for rationale.
-//
-// Phase 1 ships only the type and interface declarations. The instruction
-// dispatch, frame execution loop, defer/panic/recover, and goroutines all
-// land in Phase 6.
 package interp
 
 import (

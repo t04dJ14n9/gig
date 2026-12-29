@@ -14,8 +14,8 @@ import (
 
 // Importer implements types.Importer for registered external packages.
 //
-// It is used during parsing/type-checking, not during VM execution. Runtime
-// external calls use metadata copied into bytecode.CompiledProgram.
+// It is used during parsing/type-checking, not during interpretation. Runtime
+// external calls resolve through the same registry.
 type Importer struct {
 	// reg is the package registry to use for resolution.
 	reg PackageRegistry
@@ -100,7 +100,7 @@ func (i *Importer) buildPackage(extPkg *ExternalPackage) *types.Package {
 		case external.ObjectKindType:
 			// Type names are handled separately
 			if named, ok := obj.Type.(*types.Named); ok {
-				typesObj = named.Obj()
+				typesObj = declaredTypeName(pkg, name, named)
 			} else {
 				typeName := types.NewTypeName(0, pkg, name, obj.Type)
 				typesObj = typeName
@@ -118,7 +118,7 @@ func (i *Importer) buildPackage(extPkg *ExternalPackage) *types.Package {
 		var typeName *types.TypeName
 
 		if named, ok := t.(*types.Named); ok {
-			typeName = named.Obj()
+			typeName = declaredTypeName(pkg, name, named)
 		} else {
 			typeName = types.NewTypeName(0, pkg, name, t)
 			// Create a new named type
@@ -133,4 +133,18 @@ func (i *Importer) buildPackage(extPkg *ExternalPackage) *types.Package {
 	pkg.MarkComplete()
 
 	return pkg
+}
+
+// declaredTypeName returns the scope object that declares a registered named
+// host type under the name it was registered with.
+//
+// Usually that is the type's own name. When a host package exports the type
+// under another name, as encoding/json does for RawMessage on toolchains
+// where it aliases jsontext.Value, reflect reports the target's name. The
+// registered name is then declared as an alias of the target.
+func declaredTypeName(pkg *types.Package, name string, named *types.Named) *types.TypeName {
+	if named.Obj().Name() == name {
+		return named.Obj()
+	}
+	return types.NewTypeName(0, pkg, name, named)
 }
